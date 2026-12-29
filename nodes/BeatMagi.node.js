@@ -1,24 +1,24 @@
-const { compare } = require("../client.cjs");
+const { generate } = require("../client.cjs");
 class BeatMagi {
   description = {
-    displayName: "BeatAPI MAGI-2.5 Migration",
+    displayName: "BeatAPI MAGI-2.5 Beta",
     name: "beatMagi",
     group: ["transform"],
     version: 1,
-    description: "Compare MAGI-2.5 readiness with a MAGI-2 video baseline",
-    defaults: { name: "BeatAPI MAGI-2.5 Migration" },
+    description: "Plan or explicitly submit one MAGI-2.5 Beta video",
+    defaults: { name: "BeatAPI MAGI-2.5 Beta" },
     inputs: ["main"],
     outputs: ["main"],
     credentials: [
       {
         name: "beatMagiApi",
         required: true,
-        displayOptions: { show: { confirmPaid: [true] } },
+        displayOptions: { show: { confirmBetaPaid: [true] } },
       },
     ],
     properties: [
       {
-        displayName: "Shared Brief",
+        displayName: "Prompt",
         name: "prompt",
         type: "string",
         typeOptions: { rows: 3 },
@@ -26,15 +26,33 @@ class BeatMagi {
         required: true,
       },
       {
-        displayName: "Baseline Duration (Seconds)",
+        displayName: "Duration (Seconds)",
         name: "duration",
         type: "number",
         typeOptions: { minValue: 4, maxValue: 30 },
-        default: 8,
+        default: 5,
       },
       {
-        displayName: "Approve One Paid MAGI-2 Baseline",
-        name: "confirmPaid",
+        displayName: "Aspect Ratio",
+        name: "aspectRatio",
+        type: "options",
+        default: "16:9",
+        options: ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"].map((value) => ({
+          name: value,
+          value,
+        })),
+      },
+      {
+        displayName: "References",
+        name: "references",
+        type: "json",
+        default: "{}",
+        description:
+          "Optional JSON object with reference_images (1–10), reference_videos (1–5) or reference_audios (1–5). Use public HTTPS links.",
+      },
+      {
+        displayName: "Approve One Paid MAGI-2.5 Beta Video",
+        name: "confirmBetaPaid",
         type: "boolean",
         default: false,
         noDataExpression: true,
@@ -43,12 +61,12 @@ class BeatMagi {
       },
       {
         displayName: "Unique Request ID",
-        name: "requestId",
+        name: "betaRequestId",
         type: "string",
         default: "",
         required: true,
         noDataExpression: true,
-        displayOptions: { show: { confirmPaid: [true] } },
+        displayOptions: { show: { confirmBetaPaid: [true] } },
         description: "Use a fresh UUID per approved task",
       },
     ],
@@ -56,19 +74,44 @@ class BeatMagi {
   async execute() {
     const items = this.getInputData();
     if (items.length !== 1) throw new Error("Connect exactly one item");
-    const confirmPaid = this.getNodeParameter("confirmPaid", 0, false) === true;
-    let apiKey, requestId;
-    if (confirmPaid) {
-      apiKey = (await this.getCredentials("beatMagiApi")).apiKey;
-      requestId = this.getNodeParameter("requestId", 0, "");
+    const confirmBetaPaid =
+      this.getNodeParameter("confirmBetaPaid", 0, false) === true;
+    let refs = this.getNodeParameter("references", 0, "{}") ?? "{}";
+    if (typeof refs === "string") {
+      try {
+        refs = JSON.parse(refs);
+      } catch {
+        throw new Error("Invalid references JSON");
+      }
     }
-    const json = await compare(
-      {
-        prompt: this.getNodeParameter("prompt", 0),
-        duration: this.getNodeParameter("duration", 0, 8),
-      },
-      { apiKey, confirmPaid, requestId },
-    );
+    if (
+      !refs ||
+      typeof refs !== "object" ||
+      Array.isArray(refs) ||
+      Object.keys(refs).some(
+        (k) =>
+          ![
+            "reference_images",
+            "reference_videos",
+            "reference_audios",
+          ].includes(k),
+      )
+    )
+      throw new Error("Invalid reference fields");
+    const input = {
+      prompt: this.getNodeParameter("prompt", 0),
+      duration: this.getNodeParameter("duration", 0, 5),
+      aspect_ratio: this.getNodeParameter("aspectRatio", 0, "16:9"),
+      ...refs,
+    };
+    let apiKey, requestId;
+    if (confirmBetaPaid) {
+      if (this.getNode().retryOnFail)
+        throw new Error("Disable Retry On Fail for paid submission");
+      requestId = this.getNodeParameter("betaRequestId", 0, "");
+      apiKey = (await this.getCredentials("beatMagiApi")).apiKey;
+    }
+    const json = await generate(input, { apiKey, confirmBetaPaid, requestId });
     return [[{ json, pairedItem: { item: 0 } }]];
   }
 }

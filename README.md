@@ -1,37 +1,29 @@
-# MAGI-2.5 API migration | n8n community node
+# MAGI-2.5 Beta | n8n community node
 
 [BeatAPI overview](https://beatapi.io/magi-2-5-api) · **[Beta API docs](https://beatapi.io/docs/api-reference/video-api/magi-2-5-beta)** | Earlier coverage · [GitBook](https://beatapi.gitbook.io/beatapi/model-guides/magi-2-5-api-guide) · [Spotify EP18](https://open.spotify.com/episode/4Ocvc2pnZ9D3D5NZxC58st) · [Zenodo preprint](https://zenodo.org/records/25748790)
 
-Review a migration plan offline in a manual n8n workflow. **This tool cannot submit MAGI-2.5 Beta jobs.** Approve a paid comparison only if you want a MAGI-2 baseline.
+Run **Manual → Beta Plan** to inspect one video request without a key. The 0.2.0 example starts inactive with payment approval off.
 
-![MAGI-2.5 migration checklist for n8n community node](cover.png)
+![MAGI-2.5 API for n8n](cover.png)
 
-## Import the migration workflow
+## Preview one item
 
-1. Use self-hosted n8n with community packages enabled and Node.js 24. In this source checkout, run `npm pack --ignore-scripts`.
-2. In the n8n user's `.n8n/nodes` directory, install the archive with `npm install --ignore-scripts /absolute/path/to/beatapi-n8n-nodes-magi-2-5-0.1.0.tgz`. Restart n8n and workers with the same package installed.
-3. Import `examples/workflow.json`. Run **Manual → Migration** with approval off. Inspect `target` and `baseline` in the same output item. The node accepts one input item and needs no credential for this step.
-4. To add a paid reference to this report, keep the workflow inactive, disable retries and enable **Approve One Paid MAGI-2 Baseline**. Select the migration credential and enter a fresh UUID under **Unique Request ID**. Execute once. Clear the ID and turn off approval before saving. Never schedule a workflow with approval enabled.
+Registry publication is pending. Use a trusted local archive built from the matching 0.2.0 checkout.
 
-The execution log can contain prompts and private URLs. Restrict access or disable history.
+1. Use self-hosted n8n with community packages enabled and Node.js 24. From the n8n user’s `.n8n/nodes` directory, install the verified local archive with `npm install --ignore-scripts /absolute/path/to/beatapi-n8n-nodes-magi-2-5-0.2.0.tgz`. Restart n8n and its workers with the same version.
+2. Import `examples/workflow.json` from the matching checkout. Keep **Approve One Paid MAGI-2.5 Beta Video** off. Execute manually with exactly one input item. The **BeatAPI MAGI-2.5 Beta** node returns `dryRun: true` and `request.model` equal to `magi-2.5-beta`. The example requests five seconds at 16:9.
+3. Choose 4–30 whole seconds and an aspect ratio. Leave **References** at `{}` for text alone. Optional JSON keys `reference_images`, `reference_videos` and `reference_audios` take arrays of public HTTPS links, up to 10 images, 5 videos and 5 audio clips. Planning checks the request locally. Verify media access, duration and permissions separately.
 
-## Read the migration report
+## Migrate from 0.1.0
 
-Use the same shot brief to decide what you can carry forward. For a paper boat passing under an arch, record whether it stays in frame and whether the rain sound matches the scene. Keep those observations with your brief for a future comparison. No MAGI-2.5 output has been measured here.
+Deactivate the old workflow and clear saved approvals and IDs before upgrading. The node still uses `beatMagi` v1, but its output fields have changed. Start from the new example and copy only reviewed shot settings. Replace downstream reads of `target` and `baseline` with `request` for previews and `task` for paid results. Old `confirmPaid` and `requestId` fields cannot authorize Beta. Recheck the preview before approving anything.
 
-| Check on 2026-12-29 | MAGI-2.5 target | MAGI-2 baseline |
-| --- | --- | --- |
-| Role in this planner | Migration checklist | Optional paid comparison |
-| Request | Verify the current request fields before migration | This planner uses text, 4–30 whole seconds, 16:9, 1080p and synchronized audio |
-| Price | Check current pricing for the selected version | $0.64 for eight seconds at the listed rate |
-| Result | No submission, task or video | Optional paid task with a private URL on success |
+## Approve one paid video
 
-The planner uses a fixed `target.status` value. It does not check service availability. Use `target.verifyBeforeMigration` as a checklist. Only `baseline.request` contains a request body. For a paid comparison, `baseline.task` contains the task state instead. Never assume the target will accept the same fields. Recheck the official contract and pricing before using either side.
+Check the [current price](https://api.beatapi.io/v1/pricing) and obtain explicit approval for one specific request. Keep the workflow inactive and disable **Retry On Fail**. Turn on **Approve One Paid MAGI-2.5 Beta Video** (`confirmBetaPaid`), select the **BeatAPI MAGI-2.5 Beta** credential and enter a fresh UUID in **Unique Request ID** (`betaRequestId`). Execute manually once. Clear the ID and turn off approval before saving or sharing. Never schedule an approved workflow.
+
+The node waits for the task and returns `task.urls` on success. There is no cross-execution lock or separate resume action. With a known Beta task ID, use SDK `poll` or MCP `resume_beta` with your key. If the ID is unknown, check task history first. Never rerun the node to check a task. Restrict execution history because it can contain prompts and links.
+
+If a submission is interrupted or times out, check task history before taking any further action. Never resubmit automatically. Polling stops after 60 reads or ten minutes, with a 20-second limit per request. A local timeout does not cancel a remote job. Keep keys, prompts, IDs and output links private. No paid generation was tested for this guide.
 
 [Self-hosting cost study · replication files (v2026.12.1)](https://github.com/BeatAPI/open-weight-video-api-economics-benchmark/releases/tag/v2026.12.1) · [BeatAPI gallery](https://beatapi.io/magi-2-5-prompts)
-
-## Avoid duplicate charges
-
-A paid comparison submits one baseline request. Use a fresh UUID for each separately approved job. Within 24 hours, the same idempotency key and byte-identical request can replay a successful response. On an interrupted submission or HTTP 409, check task history before doing anything else. On HTTP 401 check the credential, on 402 check the balance, and on 429 wait before checking again.
-
-Polling follows the server delay, with an eight-second fallback, up to 60 reads or ten minutes. Each request has a 20-second limit. Failure or an unexpected response stops the client. A local timeout does not cancel a submitted job. Protect the brief, task ID, key and output URL. The client never downloads the video.

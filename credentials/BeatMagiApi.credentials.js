@@ -1,6 +1,6 @@
 class BeatMagiApi {
   name = "beatMagiApi";
-  displayName = "BeatAPI MAGI-2.5 migration baseline";
+  displayName = "BeatAPI MAGI-2.5 Beta";
   properties = [
     {
       displayName: "API Key",

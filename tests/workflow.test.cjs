@@ -11,6 +11,7 @@ test("workflow uses correct package ID, no credentials until paid, one item", as
   );
   const ctx = {
     getInputData: () => [{}],
+    getNode: () => ({ retryOnFail: false }),
     getNodeParameter: (k) => w.parameters[k],
   };
   assert.ok((await node.execute.call(ctx))[0][0].json.dryRun);
@@ -20,26 +21,67 @@ test("workflow uses correct package ID, no credentials until paid, one item", as
   );
   const params = {
     ...w.parameters,
-    confirmPaid: true,
-    requestId: "test-request-id-123",
+    confirmBetaPaid: true,
+    betaRequestId: "test-request-id-123",
   };
-  global.fetch = async () => ({
-    status: 201,
-    json: async () => ({
-      data: {
-        task_kind: "video",
-        capability_id: require("../client.cjs").MODEL,
-        id: "task_demo",
-        status: "succeeded",
-        output: { url: "https://media.beatapi.io/demo.mp4" },
-      },
+  const legacy = {
+    prompt: "old",
+    confirmPaid: true,
+    requestId: "old-request-id-1234",
+  };
+  assert.ok(
+    (
+      await node.execute.call({ ...ctx, getNodeParameter: (k) => legacy[k] })
+    )[0][0].json.dryRun,
+  );
+  await assert.rejects(
+    node.execute.call({
+      ...ctx,
+      getNode: () => ({ retryOnFail: true }),
+      getNodeParameter: (k) => params[k],
     }),
+    /Disable Retry/,
+  );
+  for (const references of [
+    '{"model":"magi-2"}',
+    '{"images":[]}',
+    "bad",
+    "null",
+  ]) {
+    await assert.rejects(
+      node.execute.call({
+        ...ctx,
+        getNodeParameter: (k) => ({ ...params, references })[k],
+      }),
+      /reference/i,
+    );
+  }
+  params.references = JSON.stringify({
+    reference_images: ["https://example.org/boat"],
   });
+  let body;
+  global.fetch = async (_, opts) => (
+    (body = JSON.parse(opts.body)),
+    {
+      status: 201,
+      json: async () => ({
+        data: {
+          task_kind: "video",
+          capability_id: require("../client.cjs").MODEL,
+          id: "task_demo",
+          status: "succeeded",
+          output: { url: "https://media.beatapi.io/demo.mp4" },
+        },
+      }),
+    }
+  );
   const result = await node.execute.call({
     ...ctx,
     getCredentials: async () => ({ apiKey: "offline-marker" }),
     getNodeParameter: (k) => params[k],
   });
-  assert.equal(result[0][0].json.target.status, "coming_soon");
-  assert.equal(result[0][0].json.baseline.task.status, "succeeded");
+  assert.equal(body.model, "magi-2.5-beta");
+  assert.deepEqual(body.reference_images, ["https://example.org/boat"]);
+  assert.equal(result[0][0].json.dryRun, false);
+  assert.equal(result[0][0].json.task.status, "succeeded");
 });

@@ -1,36 +1,53 @@
 "use strict";
 const { setTimeout: sleep } = require("node:timers/promises");
-const MODEL = "magi-2";
+const MODEL = "magi-2.5-beta";
 const validId = (x) =>
   typeof x === "string" && /^task_[A-Za-z0-9_-]{1,128}$/.test(x);
 const fail = (msg) => {
   throw new Error(msg);
 };
-function report(baseline, dryRun, brief) {
-  return {
-    target: {
-      name: "MAGI-2.5",
-      status: "coming_soon",
-      verifyBeforeMigration: [
-        "model ID",
-        "input schema",
-        "price",
-        "task lifecycle",
-      ],
-    },
-    baseline: { model: MODEL, ...baseline },
-    dryRun,
-    ...(brief === undefined ? {} : { brief }),
-  };
+const ratios = ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"];
+const caps = { reference_images: 10, reference_videos: 5, reference_audios: 5 };
+function httpsUrl(x) {
+  if (
+    typeof x !== "string" ||
+    !x.isWellFormed() ||
+    !/^https:\/\/[^\s\\/?#@]+(?:[/?#][^\s\\]*)?$/u.test(x) ||
+    /[\x00-\x1f\x7f]/.test(x)
+  )
+    return false;
+  try {
+    const u = new URL(x);
+    return !!u.hostname && !u.username && !u.password && u.port !== "0";
+  } catch {
+    return false;
+  }
 }
 function plan(input) {
   if (
     !input ||
     typeof input !== "object" ||
-    Object.keys(input).some((k) => !["prompt", "duration"].includes(k))
+    Array.isArray(input) ||
+    Object.keys(input).some(
+      (k) =>
+        ![
+          "prompt",
+          "duration",
+          "aspect_ratio",
+          "resolution",
+          "generate_audio",
+          ...Object.keys(caps),
+        ].includes(k),
+    )
   )
-    fail("Expected prompt and optional duration only");
-  const { prompt, duration = 8 } = input;
+    fail("Unsupported Beta parameters");
+  const {
+    prompt,
+    duration = 5,
+    aspect_ratio = "16:9",
+    resolution = "1080p",
+    generate_audio = true,
+  } = input;
   if (
     typeof prompt !== "string" ||
     !prompt.trim() ||
@@ -40,20 +57,33 @@ function plan(input) {
     fail("Enter 1 to 15000 valid characters");
   if (!Number.isInteger(duration) || duration < 4 || duration > 30)
     fail("Use 4 to 30 whole seconds");
-  return report(
-    {
-      request: {
-        model: MODEL,
-        prompt,
-        duration,
-        resolution: "1080p",
-        aspect_ratio: "16:9",
-        generate_audio: true,
-      },
-    },
-    true,
+  if (
+    !ratios.includes(aspect_ratio) ||
+    resolution !== "1080p" ||
+    generate_audio !== true
+  )
+    fail("Invalid Beta video settings");
+  const request = {
+    model: MODEL,
     prompt,
-  );
+    duration,
+    aspect_ratio,
+    resolution,
+    generate_audio,
+  };
+  for (const [field, max] of Object.entries(caps)) {
+    if (!Object.hasOwn(input, field)) continue;
+    const items = input[field];
+    if (
+      !Array.isArray(items) ||
+      !items.length ||
+      items.length > max ||
+      ![...items].every(httpsUrl)
+    )
+      fail("Invalid " + field);
+    request[field] = [...items];
+  }
+  return { dryRun: true, request };
 }
 function parseTask(body, expected) {
   const t = body?.data;
@@ -68,20 +98,21 @@ function parseTask(body, expected) {
   const { id, status } = t;
   if (status === "failed") fail("Task failed");
   if (status === "succeeded") {
-    const url = t.output?.url;
-    if (
-      typeof url !== "string" ||
-      !/^https:\/\/[^\s\\]+$/.test(url) ||
-      !URL.canParse(url) ||
-      new URL(url).username ||
-      new URL(url).password
-    )
-      fail("Missing secure video URL");
-    return { id, status, url };
+    const media = t.output?.media;
+    const urls =
+      media === undefined
+        ? [t.output?.url]
+        : Array.isArray(media)
+          ? media.filter((x) => x?.type === "video").map((x) => x.url)
+          : [];
+    if (!urls.length || !urls.every(httpsUrl)) fail("Missing secure video URL");
+    return { id, status, url: urls[0], urls };
   }
   if (!["queued", "processing"].includes(status))
     fail("Unexpected video status");
-  const delay = t.poll_after_seconds ?? 8;
+  const delay = Object.hasOwn(t, "poll_after_seconds")
+    ? t.poll_after_seconds
+    : 8;
   if (!Number.isSafeInteger(delay) || delay < 1 || delay > 600)
     fail("Invalid polling interval");
   return { id, status, delay };
@@ -114,10 +145,10 @@ async function request(key, id, payload, nonce, timeout) {
     fail("BeatAPI HTTP " + res.status + ". Check task history before retrying");
   return parseTask(body, id);
 }
-async function compare(input, options = {}) {
+async function generate(input, options = {}) {
   const draft = plan(input);
-  if (options.confirmPaid !== true) return draft;
-  const payload = draft.baseline.request;
+  if (options.confirmBetaPaid !== true) return draft;
+  const payload = draft.request;
   const { apiKey, requestId } = options;
   if (
     typeof requestId !== "string" ||
@@ -129,10 +160,10 @@ async function compare(input, options = {}) {
     t.status === "succeeded" || options.wait === false
       ? t
       : await waitForTask(t.id, apiKey, t.delay);
-  return report({ task }, false, draft.brief);
+  return { dryRun: false, task };
 }
 async function poll(id, apiKey, initialDelay = 0) {
-  return report({ task: await waitForTask(id, apiKey, initialDelay) }, false);
+  return { dryRun: false, task: await waitForTask(id, apiKey, initialDelay) };
 }
 async function waitForTask(id, apiKey, initialDelay) {
   if (!validId(id)) fail("Invalid task ID");
@@ -155,4 +186,4 @@ async function waitForTask(id, apiKey, initialDelay) {
     throw new Error(id + " — " + e.message);
   }
 }
-module.exports = { MODEL, plan, compare, poll };
+module.exports = { MODEL, plan, generate, poll };

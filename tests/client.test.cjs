@@ -3,12 +3,12 @@ const test = require("node:test"),
 const timers = require("node:timers/promises"),
   delays = [];
 timers.setTimeout = async (ms) => delays.push(ms);
-const { plan, compare, poll, MODEL } = require("../client.cjs");
+const { plan, generate, poll, MODEL } = require("../client.cjs");
 const input = { prompt: "boat" },
   opt = {
     apiKey: "offline-marker",
     requestId: "offline-test-request-123",
-    confirmPaid: true,
+    confirmBetaPaid: true,
   };
 const task = (status, extra = {}) => ({
   data: {
@@ -35,8 +35,8 @@ function mock(fn) {
 }
 test("no accidental charges or extra fields", async () => {
   mock(() => done);
-  for (const confirmPaid of [false, null, 1, "true"])
-    assert.ok((await compare(input, { ...opt, confirmPaid })).dryRun);
+  for (const confirmBetaPaid of [false, null, 1, "true"])
+    assert.ok((await generate(input, { ...opt, confirmBetaPaid })).dryRun);
   for (const x of [
     { prompt: " " },
     { ...input, duration: 31 },
@@ -46,7 +46,7 @@ test("no accidental charges or extra fields", async () => {
   ])
     assert.throws(() => plan(x));
   for (const x of [{ apiKey: "" }, { requestId: "tiny" }])
-    await assert.rejects(compare(input, { ...opt, ...x }));
+    await assert.rejects(generate(input, { ...opt, ...x }));
   await assert.rejects(poll("task_../bad", opt.apiKey));
   assert.equal(calls.length, 0);
 });
@@ -58,16 +58,13 @@ test("one creation and bounded GETs following server delay", async () => {
         ? task("processing")
         : done,
   );
-  assert.equal(
-    (await compare(input, opt)).baseline.task.url,
-    done.data.output.url,
-  );
+  assert.equal((await generate(input, opt)).task.url, done.data.output.url);
   assert.deepEqual(delays, [3000, 8000]);
   assert.equal(calls.length, 3);
   assert.equal(calls[0].headers["Idempotency-Key"], opt.requestId);
   assert.equal(calls[0].url, "https://api.beatapi.io/v1/videos/tasks");
   assert.equal(calls[0].redirect, "error");
-  assert.deepEqual(JSON.parse(calls[0].body), plan(input).baseline.request);
+  assert.deepEqual(JSON.parse(calls[0].body), plan(input).request);
   assert.equal(calls[1].url, "https://api.beatapi.io/v1/tasks/task_demo");
   assert.equal(calls[2].method, "GET");
 });
@@ -107,7 +104,7 @@ test("no POST retry and no raw errors", async () => {
       };
     };
     await assert.rejects(
-      compare(input, opt),
+      generate(input, opt),
       (e) =>
         e.message.includes(String(status)) && !e.message.includes(opt.apiKey),
     );
@@ -116,30 +113,103 @@ test("no POST retry and no raw errors", async () => {
   global.fetch = async () => {
     throw Error(opt.apiKey);
   };
-  await assert.rejects(compare(input, opt), /Transport/);
+  await assert.rejects(generate(input, opt), /Transport/);
 });
-test("migration target stays blocked in preview, creation and resumption", async () => {
+
+test("Beta contract, legacy flags never dispatch, references are copied", async () => {
   mock(() => done);
-  const draft = plan(input);
-  assert.equal(draft.brief, input.prompt);
-  assert.equal(draft.baseline.request.prompt, input.prompt);
-  assert.equal(calls.length, 0);
-  const paid = await compare(input, opt);
-  const resumed = await poll("task_demo", opt.apiKey);
-  for (const result of [draft, paid, resumed]) {
-    assert.deepEqual(Object.keys(result.target).sort(), [
-      "name",
-      "status",
-      "verifyBeforeMigration",
-    ]);
-    assert.equal(result.target.name, "MAGI-2.5");
-    assert.equal(result.target.status, "coming_soon");
-    assert.equal(result.baseline.model, MODEL);
-  }
-  assert.deepEqual(
-    calls.map((x) => x.method),
-    ["POST", "GET"],
+  assert.equal(MODEL, "magi-2.5-beta");
+  assert.deepEqual(plan(input).request, {
+    model: MODEL,
+    prompt: "boat",
+    duration: 5,
+    aspect_ratio: "16:9",
+    generate_audio: true,
+    resolution: "1080p",
+  });
+  assert.equal(require("../client.cjs").compare, undefined);
+  assert.ok(
+    (
+      await generate(input, {
+        ...opt,
+        confirmBetaPaid: undefined,
+        confirmPaid: true,
+      })
+    ).dryRun,
   );
-  assert.equal(JSON.parse(calls[0].body).model, MODEL);
-  assert.equal(JSON.parse(calls[0].body).target, undefined);
+  const media = {};
+  for (const [k, v] of Object.entries({
+    reference_images: 10,
+    reference_videos: 5,
+    reference_audios: 5,
+  })) {
+    media[k] = Array(v).fill("https://media.example.org/path?q=1");
+    for (const value of [
+      null,
+      [],
+      new Array(2),
+      [...media[k], media[k][0]],
+      ["https://user:pw@host.test"],
+      ["http://host.test"],
+      ["https:///bad"],
+    ])
+      assert.throws(() => plan({ ...input, [k]: value }));
+  }
+  for (const x of [
+    { seed: 0 },
+    { images: [] },
+    { first_frame: "x" },
+    { last_frame: "x" },
+    { resolution: "720p" },
+    { aspect_ratio: "2:1" },
+    { generate_audio: false },
+    { model: "magi-2" },
+    { prompt: "🌸".repeat(15001) },
+  ])
+    await assert.rejects(generate({ ...input, ...x }, opt));
+  assert.equal(calls.length, 0);
+  const req = {
+    prompt: "🌸".repeat(15000),
+    duration: 30,
+    aspect_ratio: "21:9",
+    ...media,
+  };
+  await generate(req, opt);
+  assert.equal(calls.length, 1);
+  assert.deepEqual(JSON.parse(calls[0].body), {
+    ...req,
+    model: "magi-2.5-beta",
+    resolution: "1080p",
+    generate_audio: true,
+  });
+  mock(() =>
+    task("succeeded", {
+      output: {
+        media: [
+          { type: "video", url: "https://example.org/1" },
+          { type: "video", url: "https://example.org/2" },
+        ],
+      },
+    }),
+  );
+  assert.equal((await poll("task_demo", opt.apiKey)).task.urls.length, 2);
+  mock(() =>
+    task("succeeded", { capability_id: "magi-2", output: done.data.output }),
+  );
+  await assert.rejects(poll("task_demo", opt.apiKey));
+});
+
+test("only a missing poll interval defaults to eight seconds", async () => {
+  const submit = () => generate(input, { ...opt, wait: false });
+  mock(() => task("queued"));
+  assert.equal((await submit()).task.delay, 8);
+  for (const value of [1, 8, 600]) {
+    mock(() => task("processing", { poll_after_seconds: value }));
+    assert.equal((await submit()).task.delay, value);
+  }
+  for (const value of [null, 0, -1, 1.5, 601, false, "8"]) {
+    mock(() => task("queued", { poll_after_seconds: value }));
+    await assert.rejects(generate(input, opt), /Invalid polling interval/);
+    assert.deepEqual(calls.map((c) => c.method), ["POST"]);
+  }
 });

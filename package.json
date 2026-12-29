@@ -1,7 +1,7 @@
 {
   "name": "@beatapi/n8n-nodes-magi-2-5",
-  "version": "0.1.0",
-  "description": "MAGI-2.5 API preview | n8n community node for migration planning on BeatAPI. Compare readiness with MAGI-2.",
+  "version": "0.2.0",
+  "description": "n8n node for MAGI-2.5 Beta on BeatAPI. Plan text and reference videos offline. Paid generation requires explicit approval.",
   "homepage": "https://beatapi.io/magi-2-5-api",
   "repository": {
     "type": "git",
@@ -18,7 +18,7 @@
     "video-generation",
     "n8n",
     "n8n-community-node-package",
-    "migration"
+    "reference-to-video"
   ],
   "files": [
     "client.cjs",
