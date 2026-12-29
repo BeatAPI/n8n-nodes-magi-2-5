@@ -1,0 +1,48 @@
+{
+  "name": "MAGI-2.5 migration | offline comparison",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "nodes": [
+    {
+      "id": "6f897698-e685-4f5e-bf11-f11da9841104",
+      "name": "Manual",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "6f897698-e685-4f5e-bf11-f11da9841105",
+      "name": "Migration",
+      "type": "@beatapi/n8n-nodes-magi-2-5.beatMagi",
+      "typeVersion": 1,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "prompt": "Paper boat under a stone bridge, rain falling.",
+        "duration": 8,
+        "confirmPaid": false
+      }
+    }
+  ],
+  "connections": {
+    "Manual": {
+      "main": [
+        [
+          {
+            "node": "Migration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

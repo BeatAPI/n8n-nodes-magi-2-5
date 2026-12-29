@@ -1,0 +1,49 @@
+{
+  "name": "@beatapi/n8n-nodes-magi-2-5",
+  "version": "0.1.0",
+  "description": "MAGI-2.5 API preview | n8n community node for migration planning on BeatAPI. Compare readiness with MAGI-2.",
+  "homepage": "https://beatapi.io/magi-2-5-api",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/BeatAPI/n8n-nodes-magi-2-5.git"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.14.0"
+  },
+  "keywords": [
+    "magi-2-5",
+    "beatapi",
+    "text-to-video",
+    "video-generation",
+    "n8n",
+    "n8n-community-node-package",
+    "migration"
+  ],
+  "files": [
+    "client.cjs",
+    "cover.png",
+    "credentials",
+    "nodes",
+    "examples"
+  ],
+  "scripts": {
+    "test": "node --test tests/*.test.cjs"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "credentials": [
+      "credentials/BeatMagiApi.credentials.js"
+    ],
+    "nodes": [
+      "nodes/BeatMagi.node.js"
+    ]
+  },
+  "peerDependencies": {
+    "n8n-workflow": "*"
+  }
+}
