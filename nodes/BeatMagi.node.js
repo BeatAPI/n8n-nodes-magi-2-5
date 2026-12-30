@@ -1,12 +1,18 @@
+/**
+ * [INPUT]: 工作流参数、凭据与本地客户端。
+ * [OUTPUT]: BeatMagi 单项执行节点。
+ * [POS]: 把手动审批映射到单次提交。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+ */
 const { generate } = require("../client.cjs");
 class BeatMagi {
   description = {
-    displayName: "BeatAPI MAGI-2.5 Beta",
+    displayName: "MAGI-2.5 API",
     name: "beatMagi",
     group: ["transform"],
     version: 1,
-    description: "Plan or explicitly submit one MAGI-2.5 Beta video",
-    defaults: { name: "BeatAPI MAGI-2.5 Beta" },
+    description: "Plan or explicitly submit one MAGI-2.5 video",
+    defaults: { name: "MAGI-2.5 API" },
     inputs: ["main"],
     outputs: ["main"],
     credentials: [
@@ -51,7 +57,7 @@ class BeatMagi {
           "Optional JSON object with reference_images (1–10), reference_videos (1–5) or reference_audios (1–5). Use public HTTPS links.",
       },
       {
-        displayName: "Approve One Paid MAGI-2.5 Beta Video",
+        displayName: "Approve One Paid MAGI-2.5 Video",
         name: "confirmBetaPaid",
         type: "boolean",
         default: false,

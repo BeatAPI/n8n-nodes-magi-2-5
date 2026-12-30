@@ -1,29 +1,68 @@
-# MAGI-2.5 Beta | n8n community node
+# MAGI-2.5 n8n Community Node
 
-[BeatAPI overview](https://beatapi.io/magi-2-5-api) · **[Beta API docs](https://beatapi.io/docs/api-reference/video-api/magi-2-5-beta)** | Earlier coverage · [GitBook](https://beatapi.gitbook.io/beatapi/model-guides/magi-2-5-api-guide) · [Spotify EP18](https://open.spotify.com/episode/4Ocvc2pnZ9D3D5NZxC58st) · [Zenodo preprint](https://zenodo.org/records/25748790)
+MAGI-2.5 is Sand.ai's 1080p synced-audio video generation model (released December 28, 2026) for 4–30 second clips, `@video1` remakes, and shot extensions.
+The n8n community node adds a manual, single-item video workflow for the [MAGI-2.5 API](https://beatapi.io/magi-2-5-api), following the [MAGI-2.5 API documentation](https://beatapi.io/docs/api-reference/video-api/magi-2-5-beta).
 
-Run **Manual → Beta Plan** to inspect one video request without a key. The 0.2.0 example starts inactive with payment approval off.
+[MAGI-2.5 video examples and prompts](https://beatapi.io/magi-2-5-prompts) · [API pricing](https://beatapi.io/pricing)
 
-![MAGI-2.5 API for n8n](cover.png)
+![MAGI-2.5 n8n Community Node](cover.png)
 
-## Preview one item
+## MAGI-2.5 API specs
 
-Registry publication is pending. Use a trusted local archive built from the matching 0.2.0 checkout.
+| Setting | Value |
+| --- | --- |
+| Model ID | `magi-2.5-beta` |
+| Duration | 4–30 whole seconds (default 5) |
+| Resolution | 1080p |
+| Aspect ratios | 16:9 (default), 9:16, 1:1, 4:3, 3:4, 21:9 |
+| Synced audio | Always on, included at no extra cost |
+| Multimodal references | Up to 10 images, 5 videos and 5 audio clips at no extra cost |
+| Pricing | $1.20 per clip for any supported duration (December 2026) |
+| Failed-job refund | Automatic 100% refund for failed or moderation-blocked jobs |
 
-1. Use self-hosted n8n with community packages enabled and Node.js 24. From the n8n user’s `.n8n/nodes` directory, install the verified local archive with `npm install --ignore-scripts /absolute/path/to/beatapi-n8n-nodes-magi-2-5-0.2.0.tgz`. Restart n8n and its workers with the same version.
-2. Import `examples/workflow.json` from the matching checkout. Keep **Approve One Paid MAGI-2.5 Beta Video** off. Execute manually with exactly one input item. The **BeatAPI MAGI-2.5 Beta** node returns `dryRun: true` and `request.model` equal to `magi-2.5-beta`. The example requests five seconds at 16:9.
-3. Choose 4–30 whole seconds and an aspect ratio. Leave **References** at `{}` for text alone. Optional JSON keys `reference_images`, `reference_videos` and `reference_audios` take arrays of public HTTPS links, up to 10 images, 5 videos and 5 audio clips. Planning checks the request locally. Verify media access, duration and permissions separately.
+The `magi-2.5-beta` model accepts 1–15,000 prompt characters. Setting `generate_audio: false` returns HTTP 400. Use the [MAGI-2 API](https://beatapi.io/magi-2-api) for silent clips or fixed start and end frames.
 
-## Migrate from 0.1.0
+## Install and preview one item
 
-Deactivate the old workflow and clear saved approvals and IDs before upgrading. The node still uses `beatMagi` v1, but its output fields have changed. Start from the new example and copy only reviewed shot settings. Replace downstream reads of `target` and `baseline` with `request` for previews and `task` for paid results. Old `confirmPaid` and `requestId` fields cannot authorize Beta. Recheck the preview before approving anything.
+1. In a trusted 0.2.0 checkout on Node.js 24, run `npm ci --ignore-scripts` and `npm pack --ignore-scripts`.
+2. Enable community packages on self-hosted n8n. From the n8n user's `.n8n/nodes` directory, run `npm install --ignore-scripts /absolute/path/to/beatapi-n8n-nodes-magi-2-5-0.2.0.tgz`. Restart n8n and its workers.
+3. Import [examples/workflow.json](examples/workflow.json). Keep the workflow inactive and **Approve One Paid MAGI-2.5 Video** off. Run **Manual → MAGI-2.5 Plan** with exactly one item. Expect `dryRun: true`, `request.model: "magi-2.5-beta"`, five seconds and 16:9 without a credential.
 
-## Approve one paid video
+## References JSON
 
-Check the [current price](https://api.beatapi.io/v1/pricing) and obtain explicit approval for one specific request. Keep the workflow inactive and disable **Retry On Fail**. Turn on **Approve One Paid MAGI-2.5 Beta Video** (`confirmBetaPaid`), select the **BeatAPI MAGI-2.5 Beta** credential and enter a fresh UUID in **Unique Request ID** (`betaRequestId`). Execute manually once. Clear the ID and turn off approval before saving or sharing. Never schedule an approved workflow.
+Use `{}` for text alone. For a remake, try “Keep the camera movement from @video1, match the lighting in @image1 and time the cut to @audio1.” Replace the sample URLs with public HTTPS files you have permission to use.
 
-The node waits for the task and returns `task.urls` on success. There is no cross-execution lock or separate resume action. With a known Beta task ID, use SDK `poll` or MCP `resume_beta` with your key. If the ID is unknown, check task history first. Never rerun the node to check a task. Restrict execution history because it can contain prompts and links.
+```json
+{
+  "reference_images": ["https://media.example.com/light.webp"],
+  "reference_videos": ["https://media.example.com/motion.mp4"],
+  "reference_audios": ["https://media.example.com/cue.wav"]
+}
+```
 
-If a submission is interrupted or times out, check task history before taking any further action. Never resubmit automatically. Polling stops after 60 reads or ten minutes, with a 20-second limit per request. A local timeout does not cancel a remote job. Keep keys, prompts, IDs and output links private. No paid generation was tested for this guide.
+Reference numbers start at 1 within each array. Each video or audio file must last 2–30 seconds, with separate 30-second totals for video and audio. Offline planning cannot verify file access or runtime.
 
-[Self-hosting cost study · replication files (v2026.12.1)](https://github.com/BeatAPI/open-weight-video-api-economics-benchmark/releases/tag/v2026.12.1) · [BeatAPI gallery](https://beatapi.io/magi-2-5-prompts)
+## Approve one paid execution
+
+Review the preview and current [API pricing](https://beatapi.io/pricing). After explicit approval, disable **Retry On Fail**, turn on **Approve One Paid MAGI-2.5 Video** (`confirmBetaPaid`), select a **MAGI-2.5 API** credential and enter a fresh UUID in **Unique Request ID** (`betaRequestId`). Execute manually once. Clear the ID and approval before saving. Never schedule an approved workflow.
+
+The n8n node waits for `task.urls` and has no cross-execution lock. Use SDK `poll` or MCP `resume_beta` with a known task ID instead of rerunning the workflow. Restrict access to execution history.
+
+After HTTP 409, timeout or uncertain delivery, check task history. Never resubmit automatically. A local timeout does not cancel a remote task. Polling uses `GET /v1/tasks/{task_id}` with an eight-second default interval for pending jobs, at most 60 reads in ten minutes and a 20-second request limit.
+
+Keep keys, prompts, IDs and media links private. Generated URLs last at least 72 hours. Save the MP4 to your own storage.
+
+## Upgrade from 0.1.0 to 0.2.0
+
+Deactivate the old workflow and start from the new example. The `beatMagi` type stays at v1. Replace downstream reads of `target` and `baseline` with `request` for previews and `task` for paid results. Discard old `confirmPaid` and `requestId` values.
+
+## Companion MAGI-2.5 repositories
+
+| Repository | Use |
+| --- | --- |
+| [magi-2-5-api](https://github.com/BeatAPI/magi-2-5-api) | Python and TypeScript SDK |
+| [magi-2-5-mcp](https://github.com/BeatAPI/magi-2-5-mcp) | MCP tools over stdio |
+| [n8n-nodes-magi-2-5](https://github.com/BeatAPI/n8n-nodes-magi-2-5) | Manual n8n workflow |
+| [comfyui-magi-2-5](https://github.com/BeatAPI/comfyui-magi-2-5) | ComfyUI workflow node |
+| [awesome-magi-2-5-prompts](https://github.com/BeatAPI/awesome-magi-2-5-prompts) | 1080p examples and bilingual prompts |
+| [open-weight video API economics benchmark](https://github.com/BeatAPI/open-weight-video-api-economics-benchmark) | Self-hosting cost comparisons |

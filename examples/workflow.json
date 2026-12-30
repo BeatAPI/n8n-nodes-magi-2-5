@@ -1,5 +1,5 @@
 {
-  "name": "MAGI-2.5 Beta | offline request",
+  "name": "MAGI-2.5 | offline request",
   "active": false,
   "settings": {
     "executionOrder": "v1"
@@ -18,7 +18,7 @@
     },
     {
       "id": "6f897698-e685-4f5e-bf11-f11da9841105",
-      "name": "Beta Plan",
+      "name": "MAGI-2.5 Plan",
       "type": "@beatapi/n8n-nodes-magi-2-5.beatMagi",
       "typeVersion": 1,
       "position": [
@@ -39,7 +39,7 @@
       "main": [
         [
           {
-            "node": "Beta Plan",
+            "node": "MAGI-2.5 Plan",
             "type": "main",
             "index": 0
           }
