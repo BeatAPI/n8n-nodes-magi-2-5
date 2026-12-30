@@ -1,3 +1,9 @@
+/**
+ * [INPUT]: Node.js 定时器与 HTTPS 请求。
+ * [OUTPUT]: plan、generate 和 poll。
+ * [POS]: 封装离线校验与单次提交，轮询只读任务。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 AGENTS.md
+ */
 "use strict";
 const { setTimeout: sleep } = require("node:timers/promises");
 const MODEL = "magi-2.5-beta";
@@ -40,7 +46,7 @@ function plan(input) {
         ].includes(k),
     )
   )
-    fail("Unsupported Beta parameters");
+    fail("Unsupported MAGI-2.5 parameters");
   const {
     prompt,
     duration = 5,
@@ -62,7 +68,7 @@ function plan(input) {
     resolution !== "1080p" ||
     generate_audio !== true
   )
-    fail("Invalid Beta video settings");
+    fail("Invalid MAGI-2.5 video settings");
   const request = {
     model: MODEL,
     prompt,
@@ -183,7 +189,7 @@ async function waitForTask(id, apiKey, initialDelay) {
     }
     fail("Polling limit reached");
   } catch (e) {
-    throw new Error(id + " — " + e.message);
+    throw new Error(id + ": " + e.message);
   }
 }
 module.exports = { MODEL, plan, generate, poll };
