@@ -1,6 +1,6 @@
 {
   "name": "@beatapi/n8n-nodes-magi-2-5",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "MAGI-2.5 n8n community node for 4-30s 1080p synced-audio video generation and @video1 remakes.",
   "homepage": "https://beatapi.io/magi-2-5-api",
   "repository": {

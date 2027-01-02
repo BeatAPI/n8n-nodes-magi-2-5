@@ -24,8 +24,8 @@ The `magi-2.5-beta` model accepts 1–15,000 prompt characters. Setting `generat
 
 ## Install and preview one item
 
-1. In a trusted 0.2.0 checkout on Node.js 24, run `npm ci --ignore-scripts` and `npm pack --ignore-scripts`.
-2. Enable community packages on self-hosted n8n. From the n8n user's `.n8n/nodes` directory, run `npm install --ignore-scripts /absolute/path/to/beatapi-n8n-nodes-magi-2-5-0.2.0.tgz`. Restart n8n and its workers.
+1. In a trusted 0.2.1 checkout on Node.js 24, run `npm ci --ignore-scripts` and `npm pack --ignore-scripts`.
+2. Enable community packages on self-hosted n8n. From the n8n user's `.n8n/nodes` directory, run `npm install --ignore-scripts /absolute/path/to/beatapi-n8n-nodes-magi-2-5-0.2.1.tgz`. Restart n8n and its workers.
 3. Import [examples/workflow.json](examples/workflow.json). Keep the workflow inactive and **Approve One Paid MAGI-2.5 Video** off. Run **Manual → MAGI-2.5 Plan** with exactly one item. Expect `dryRun: true`, `request.model: "magi-2.5-beta"`, five seconds and 16:9 without a credential.
 
 ## References JSON
